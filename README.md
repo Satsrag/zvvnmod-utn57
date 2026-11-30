@@ -427,7 +427,7 @@ install:
 
 ```toml
 [dependencies]
-zvvnmod-utn57 = "0.4"
+zvvnmod-utn57 = "0.5"
 ```
 
 ```bash
