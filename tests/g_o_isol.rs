@@ -33,7 +33,7 @@ fn a_word_initial_g_o_ligature_is_spelled_without_a_zwj() {
 
 #[test]
 fn the_medial_g_o_ligature_still_pads_its_open_left_edge() {
-    // Under mongol-norm 0.4.0 (mng-canonical/5), G is in INITIAL_BEFORE_LETTER
+    // Under mongol-norm 0.5.0 (mng-canonical/6), G is in INITIAL_BEFORE_LETTER
     // (G:medi ≡ G:init on the reference font), so the leading ZWJ that pads a
     // standalone U+E09C (G:medi O:fina) is dropped as redundant during
     // canonical control normalization. Sources that meant the whole word still

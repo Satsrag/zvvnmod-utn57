@@ -5,7 +5,8 @@
 
 use zvvnmod_utn57::{
     convert_zvvnmod_to_utn57, convert_zvvnmod_to_utn57_with_warnings, Utn57ConversionWarning,
-    A_MEDI, B_FINA, B_MEDI, G_O_FINA, G_O_MEDI, I_FINA, O_FINA, O_INIT, U_FINA,
+    AA_FINA, A_FINA, A_INIT, A_MEDI, B_FINA, B_MEDI, G_O_FINA, G_O_MEDI, I_FINA, I_INIT, I_MEDI,
+    M_INIT, O_FINA, O_INIT, O_MEDI, U_FINA,
 };
 
 #[test]
@@ -84,10 +85,10 @@ fn the_text_only_entry_point_is_the_same_conversion() {
 }
 
 #[test]
-fn lone_glyph_zwj_warnings_follow_mng_canonical_5_equivalence_tables() {
-    // Under mongol-norm 0.4.0 (mng-canonical/5), edge ZWJs that produce the
+fn lone_glyph_zwj_warnings_follow_mng_canonical_6_equivalence_tables() {
+    // Under mongol-norm 0.5.0 (mng-canonical/6), edge ZWJs that produce the
     // same ink as the unjoined form are dropped by `drop_redundant_zwj`, so
-    // those runs no longer emit `InventedZwj`:
+    // those runs do not emit `InventedZwj`:
     // - G_O_FINA (U+E09C, G:medi O:fina): G is in INITIAL_BEFORE_LETTER (G:medi ≡ G:init).
     // - G_O_MEDI (U+E09B, G:medi O:medi): G is in INITIAL_BEFORE_LETTER and O is in FINAL_AFTER_LETTER.
     // - U_FINA (U+E011, U:fina) & I_FINA (U+E00E, I:fina): U and I are in INITIAL_ALONE (fina ≡ isol).
@@ -130,6 +131,139 @@ fn lone_glyph_zwj_warnings_follow_mng_canonical_5_equivalence_tables() {
         vec![Utn57ConversionWarning::InventedZwj {
             run: 0,
             codes: vec![B_FINA],
+            count: 1,
+        }]
+    );
+}
+
+#[test]
+fn c3_c4_standalone_tail_contractions_are_exempt_from_invented_zwj_warnings() {
+    // Closed standalone runs `I_INIT AA_FINA` (E04D E00D) and `O_INIT AA_FINA`
+    // (E001 E00D) contract under mng-canonical/6 C4/C3 into `‍ᠭ᠌` [zwj, g, fvs2]
+    // and `‍ᠪ᠋` [zwj, b, fvs1]. Because the canonical written-unit shape
+    // `[I, Aa]` / `[O, Aa]` needs no edge-padding ZWJ, neither run warns.
+    let i_aa = convert_zvvnmod_to_utn57_with_warnings("\u{E04D}\u{E00D}").unwrap();
+    assert_eq!(i_aa.text, "\u{200D}\u{182D}\u{180C}");
+    assert!(i_aa.warnings.is_empty(), "{:?}", i_aa.warnings);
+
+    let o_aa = convert_zvvnmod_to_utn57_with_warnings("\u{E001}\u{E00D}").unwrap();
+    assert_eq!(o_aa.text, "\u{200D}\u{182A}\u{180B}");
+    assert!(o_aa.warnings.is_empty(), "{:?}", o_aa.warnings);
+
+    // `I_MEDI AA_FINA` (G:fina -> [I, Aa]) and `O_MEDI AA_FINA` (B2:fina -> [O, Aa])
+    // also have zero canonical ZWJs under mng-canonical/6 (I:medi ≡ I:init, O:medi ≡ O:init).
+    let g_fina = convert_zvvnmod_to_utn57_with_warnings(&format!(
+        "{}{}",
+        I_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    ))
+    .unwrap();
+    assert_eq!(g_fina.text, "\u{200D}\u{182D}\u{180C}");
+    assert!(g_fina.warnings.is_empty(), "{:?}", g_fina.warnings);
+
+    let b2_fina = convert_zvvnmod_to_utn57_with_warnings(&format!(
+        "{}{}",
+        O_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    ))
+    .unwrap();
+    assert_eq!(b2_fina.text, "\u{200D}\u{182A}\u{180B}");
+    assert!(b2_fina.warnings.is_empty(), "{:?}", b2_fina.warnings);
+
+    // Multi-subchain closed runs with a C4/C3 tail after an implicit ZWNJ break
+    // (no open edge anywhere) remain warning-free.
+    let closed_multi = convert_zvvnmod_to_utn57_with_warnings(&format!(
+        "{}{}{}{}",
+        A_INIT.as_char().unwrap(),
+        A_FINA.as_char().unwrap(),
+        I_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(
+        closed_multi.text,
+        "\u{1820}\u{180B}\u{1820}\u{180C}\u{200C}\u{200D}\u{182D}\u{180C}"
+    );
+    assert!(
+        closed_multi.warnings.is_empty(),
+        "{:?}",
+        closed_multi.warnings
+    );
+
+    let closed_multi_o = convert_zvvnmod_to_utn57_with_warnings(&format!(
+        "{}{}{}{}",
+        M_INIT.as_char().unwrap(),
+        A_FINA.as_char().unwrap(),
+        O_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(
+        closed_multi_o.text,
+        "\u{182E}\u{1820}\u{180C}\u{200C}\u{200D}\u{182A}\u{180B}"
+    );
+    assert!(
+        closed_multi_o.warnings.is_empty(),
+        "{:?}",
+        closed_multi_o.warnings
+    );
+
+    // Detached suffix boundary (`U+202F`) before a C4 tail stays warning-free.
+    let detached_c4 =
+        convert_zvvnmod_to_utn57_with_warnings("\u{E000}\u{E00C}\u{202F}\u{E04D}\u{E00D}").unwrap();
+    assert_eq!(
+        detached_c4.text,
+        "\u{1820}\u{180B}\u{1820}\u{180C}\u{180E}\u{200D}\u{182D}\u{180C}"
+    );
+    assert!(
+        detached_c4.warnings.is_empty(),
+        "{:?}",
+        detached_c4.warnings
+    );
+
+    // Mixed run containing BOTH a genuine open-edge glyph and a C4/C3 tail:
+    // both produce U+200D in the text, yet `count` reports ONLY the genuine
+    // open-edge joiner (1, not 2).
+    let open_left_and_c4 =
+        convert_zvvnmod_to_utn57_with_warnings("\u{E00C}\u{E04D}\u{E00D}").unwrap();
+    assert_eq!(
+        open_left_and_c4.text,
+        "\u{200D}\u{1820}\u{180C}\u{200C}\u{200D}\u{182D}\u{180C}"
+    );
+    assert_eq!(
+        open_left_and_c4.warnings,
+        vec![Utn57ConversionWarning::InventedZwj {
+            run: 0,
+            codes: vec![A_FINA, I_INIT, AA_FINA],
+            count: 1,
+        }]
+    );
+
+    let c3_and_open_right =
+        convert_zvvnmod_to_utn57_with_warnings("\u{E001}\u{E00D}\u{E000}").unwrap();
+    assert_eq!(
+        c3_and_open_right.text,
+        "\u{200D}\u{182A}\u{180B}\u{200C}\u{1820}\u{180B}\u{200D}"
+    );
+    assert_eq!(
+        c3_and_open_right.warnings,
+        vec![Utn57ConversionWarning::InventedZwj {
+            run: 0,
+            codes: vec![O_INIT, AA_FINA, A_INIT],
+            count: 1,
+        }]
+    );
+
+    // Mixed multi-run text: only the genuinely open run (run 0: O_FINA) warns;
+    // run 1 (I_INIT AA_FINA) and run 2 (O_INIT AA_FINA) do not.
+    let mixed_runs =
+        convert_zvvnmod_to_utn57_with_warnings("\u{E00F}, \u{E04D}\u{E00D}, \u{E001}\u{E00D}")
+            .unwrap();
+    assert_eq!(
+        mixed_runs.warnings,
+        vec![Utn57ConversionWarning::InventedZwj {
+            run: 0,
+            codes: vec![O_FINA],
             count: 1,
         }]
     );

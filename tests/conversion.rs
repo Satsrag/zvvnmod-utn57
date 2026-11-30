@@ -110,15 +110,41 @@ fn connected_aa_fina_uses_the_actual_final_position_candidate() {
 }
 
 #[test]
-fn medial_aa_collapse_wins_by_longest_match_after_merged_decomposition() {
+fn bowed_merged_code_before_aa_fina_preserves_its_decomposed_medial_tooth() {
     let expected = vec![
         Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::B, Utn57Position::Init),
+        Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::A, Utn57Position::Medi),
         Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::Aa, Utn57Position::Fina),
     ];
     assert_eq!(convert_zvvnmod_run(&[B_A_INIT, AA_FINA]).unwrap(), expected);
     assert_eq!(
         convert_zvvnmod_run(&[B_INIT, A_MEDI, AA_FINA]).unwrap(),
         expected,
+    );
+}
+
+#[test]
+fn non_bowed_medial_a_before_aa_fina_preserves_its_tooth() {
+    // Regression: removing context:A_MEDI_AA_FINA keeps N_INIT A_MEDI AA_FINA
+    // distinct from N_INIT AA_FINA so non-bowed words preserve their medial tooth.
+    let expected = vec![
+        Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::N, Utn57Position::Init),
+        Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::A, Utn57Position::Medi),
+        Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::Aa, Utn57Position::Fina),
+    ];
+    assert_eq!(
+        convert_zvvnmod_run(&[N_INIT, A_MEDI, AA_FINA]).unwrap(),
+        expected
+    );
+    let zvvnmod = format!(
+        "{}{}{}",
+        N_INIT.as_char().unwrap(),
+        A_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap(),
+    );
+    assert_eq!(
+        zvvnmod_utn57::convert_zvvnmod_to_utn57(&zvvnmod).unwrap(),
+        "\u{1828}\u{1820}\u{1820}\u{180B}"
     );
 }
 

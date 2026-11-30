@@ -13,14 +13,15 @@ Precedence, highest first:
 2. `source:` rows — one code, one unit.
 3. `chachlag:` rows — the `X:fina Aa:isol` / `I:isol Aa:isol` pairs.
 
-`context:` and `particle:` rows are forward-only. They exist to accept
-sequences users actually type (`A_MEDI AA_FINA`, `N_MEDI N_MEDI`) and are not
-canonical spellings. Every inventory unit that no rule reaches gets a row with
-empty `targets`, which the runtime treats as "no ZVVNMOD glyph".
+`particle:` rows are forward-only. They exist to accept sequences users actually
+type (`N_MEDI N_MEDI`, etc.) and are not canonical spellings. Every inventory
+unit that no rule reaches gets a row with empty `targets`, which the runtime
+treats as "no ZVVNMOD glyph".
 
-Two units are overridden after comparing the derived draft with meco-core's
-own Unicode → ZVVNMOD tables (`REVIEWED_OVERRIDES` below); the note on each row
-says why. Rows whose choice is still a judgement call carry a `REVIEW:` note.
+One unit (`Hx:medi`) carries a reviewed override note after comparing the
+derived draft with meco-core's own Unicode → ZVVNMOD tables (`REVIEWED_OVERRIDES`
+below); the note says why. Rows whose choice is still a judgement call carry a
+`REVIEW:` note.
 
 A row with empty `targets` has no ZVVNMOD glyph. Reverse conversion reports a
 typed error there rather than substituting a near glyph: meco-core substitutes,
@@ -38,7 +39,7 @@ merge is a fixed runtime step, not data.
 The merge is required, not cosmetic. Downstream converters key on the merged
 codes, and meco-core renders the split spelling with a stray MVS. Measured over
 every decomposition entry, alone and followed by `AA_FINA`, merged and split
-reach different Delehi text in 86 of 118 cases. For `B:medi Aa:fina`:
+reach different Delehi text in 86 of 118 cases. For `B:medi A:medi Aa:fina`:
 
     B_A_MEDI AA_FINA        (merged) → ᠪᠠ
     B_MEDI A_MEDI AA_FINA   (split)  → ᠪᠠ᠎ᠠ
@@ -71,12 +72,6 @@ PRECEDENCE = {"target": 0, "source": 1, "chachlag": 2}
 # Reviewed choices that differ from the precedence rule. Each entry is
 # (targets, reason); the reason lands in the row's note verbatim.
 REVIEWED_OVERRIDES = {
-    "Aa:fina": (
-        "A_MEDI AA_FINA",
-        "reviewed: the connected Aa final is tooth+swash (context:A_MEDI_AA_FINA); "
-        "the runtime merges the tooth into the preceding bowed glyph (B_A_INIT AA_FINA); "
-        "meco-core agrees; target:Aa:fina (bare AA_FINA) not chosen",
-    ),
     "Hx:medi": (
         "N_MEDI N_MEDI",
         "reviewed: ZVVNMOD has no distinct Hx:medi glyph — the shape is exactly N_MEDI N_MEDI; "
@@ -86,20 +81,20 @@ REVIEWED_OVERRIDES = {
 }
 
 # UTN units that ZVVNMOD writes as a sequence of other units, and whether that
-# two-unit reading is itself conformant UTN. Counted over 2268 shaped samples:
-# this crate's 276-word natural list plus mongol-norm's 1992 golden vectors.
+# two-unit reading is itself a distinct conformant UTN shape.
 #
-# `unambiguous`: the two-unit reading never occurs — it is legal UTN spelling but
-# not conformant, so the composite is the only reading and the round trip is
-# lossless. `ambiguous`: both readings occur in real words, so ZVVNMOD genuinely
-# cannot tell them apart and the trip back has to pick one.
+# `unambiguous`: either the two-unit reading is the same ink unified by
+# mongol-norm 0.5.0's single-pass expansion (A:isol, B2:fina, Cr:init, G:fina,
+# Hx:medi) or it is legal-not-conformant UTN, so both readings normalize to the
+# same canonical output. `ambiguous`: both readings occur in real words with
+# distinct spellings, so ZVVNMOD genuinely cannot tell them apart and the trip
+# back has to pick one.
 COMPOSITE_UNITS = {
-    "A:isol": ("A:init + Aa:isol", "unambiguous", "never observed"),
-    "Aa:fina": ("A:medi + Aa:isol", "unambiguous", "never observed"),
-    "B2:fina": ("O:medi + Aa:isol", "unambiguous", "never observed"),
-    "Cr:init": ("O:init + O:medi", "unambiguous", "never observed"),
-    "G:fina": ("I:medi + Aa:isol", "unambiguous", "never observed"),
-    "Hx:medi": ("N:medi + N:medi", "unambiguous", "never observed"),
+    "A:isol": ("A:init + Aa:fina", "unambiguous", "same ink as A:isol under E9"),
+    "B2:fina": ("O:medi + Aa:fina", "unambiguous", "same ink as B2:fina under E7"),
+    "Cr:init": ("O:init + O:medi", "unambiguous", "same ink as Cr:init under E5"),
+    "G:fina": ("I:medi + Aa:fina", "unambiguous", "same ink as G:fina under E6"),
+    "Hx:medi": ("N:medi + N:medi", "unambiguous", "same ink as Hx:medi under E4"),
     "Dd:medi": ("O:medi + A:medi", "ambiguous", "17 witnesses e.g. ᠮᠣᠩᠭᠣᠯ"),
     "Dd:fina": ("O:medi + A:fina", "ambiguous", "51 witnesses e.g. ᠬᠦᠮᠦᠨ"),
     "H:medi": ("A:medi + A:medi", "ambiguous", "85 witnesses e.g. ᠲᠡᠩᠷᠢ"),
@@ -115,8 +110,8 @@ def composite_note(unit_id: str) -> str:
             "picking between them is the forward direction's problem"
         )
     return (
-        f"; ZVVNMOD writes {reading} identically but that reading is legal-not-conformant UTN "
-        f"({witness}) so this unit is the only reading"
+        f"; ZVVNMOD writes {reading} identically ({witness}) — "
+        "mongol-norm 0.5.0 unifies both readings into the same canonical shape"
     )
 
 # Units with no ZVVNMOD glyph, each with the evidence from

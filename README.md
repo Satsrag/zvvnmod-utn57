@@ -11,7 +11,7 @@ The current first milestone includes:
 - a `merged ZVVNMOD code → component ZVVNMOD code sequence` decomposition map;
 - legacy FVS1/FVS2/FVS3/MVS/FVS4 removal from input streams;
 - 30 user-confirmed `Ir_fina` replacement rules;
-- a typed, generated relation containing 97 positioned UTN #57 written units and 147 non-empty reviewed mapping rows (100 main + 47 particle);
+- a typed, generated relation containing 97 positioned UTN #57 written units and 146 non-empty reviewed mapping rows (99 main + 47 particle);
 - executable longest-match replacement from one ZVVNMOD shape run to positioned UTN #57 written units;
 - complete-text orchestration that converts only formal ZVVNMOD shape codes, retains Nirugu/MVS as structural input, translates the detached-suffix boundary, and passes input ZWJ and all other characters through unchanged;
 - canonical Unicode normalization of positioned UTN #57 written units through the pure-Rust [`mongol-norm`](https://crates.io/crates/mongol-norm) crate, linked directly into the library.
@@ -163,10 +163,10 @@ The 30 authoritative rules are stored in `data/ir-fina-replacements.csv` with re
 
 ## Reviewed mapping replacement
 
-The merged website contract at `Satsrag/satsrag.github.io@2f544dc4a63028eaa270054c99ad67df15e1cae3` is consumed directly as CSV:
+The merged website contract at `Satsrag/satsrag.github.io@0d8e512ccdcf7f440ec33a37949ef16e0ce8ffb4` is consumed directly as CSV:
 
 - `data/utn57-written-units.csv` is byte-for-byte identical to the website catalogue of the same name. It defines 97 positioned UTN #57 written units, including `MVS` (`U+180E`) as a control; its locked SHA-256 is `2b924e3baeaab7582793585b5911a672037b05b5b65daa2771521839c3e088f6`.
-- `data/zvvnmod-utn57-map.csv` is byte-for-byte identical to the website download artifact. It contains a canonical metadata comment followed by the `id,sources,targets,note` CSV header and 147 non-empty reviewed sequence relations: 100 main mappings plus all 47 particle mappings. Its locked SHA-256 is `666f62bf06b570b7f273b9d2fbb1089038c15b119efc5bb76f27b7bdf7fab025`; the independently locked reviewed baseline is `sha256:19c6a20c222da16631f86cf271163d4ab43ea122957d55cc1e73b5e454fa23e2`.
+- `data/zvvnmod-utn57-map.csv` is byte-for-byte identical to the website download artifact. It contains a canonical metadata comment followed by the `id,sources,targets,note` CSV header and 146 non-empty reviewed sequence relations: 99 main mappings plus all 47 particle mappings. Its locked SHA-256 is `6b98bc871f61b65e3b8064134b6ae8922d9947232c675efbc8263d5d01d8bcfa`; the independently locked reviewed baseline is `sha256:ba68de4e892c945abd92e11892343835902d84e720dcedf226a7b8f89b421096`.
 
 The generator validates canonical metadata, exact CSV schemas, row widths, quote transitions, ordered single-space sequences, stable row-ID syntax, and the reviewed ambiguity set. `python3 scripts/check_website_contract.py --website-root ../satsrag-site-mapping-editor` reads the merged website Git blobs, proves byte identity, and runs those copied bytes through the actual generator.
 
@@ -193,14 +193,16 @@ CSV order never selects a semantic result.
 
 The reviewed relation contains both `AA_FINA → Aa:isol` and
 `AA_FINA → Aa:fina`. Consequently, `AA_FINA` alone selects `Aa:isol`, while a
-matched final span selects `Aa:fina`. The longer
-`A_MEDI AA_FINA → Aa:fina` relation collapses that sequence before either
-singleton candidate can match. The ten reviewed chachlag relations still win by
-longest match and emit their final/isolated onset followed directly by `Aa:isol`
-(whose leading `MVS` is synthesized during canonical normalization by
-`mongol-norm` 0.4.2); no additional chachlag relation is inferred. ZVVNMOD uses
-the same shapes for UTN K and K2: default conversion emits K, while callers with
-nominal or other context can explicitly select K2 with `Utn57ConversionOptions`.
+matched final span selects `Aa:fina` directly (without collapsing a preceding
+`A_MEDI`, so bowed ligatures like `B_A_INIT AA_FINA` decompose to
+`[B:init, A:medi, Aa:fina]` and contract inside `mongol-norm` 0.5.0 via C2,
+while non-bowed `N_INIT A_MEDI AA_FINA` preserves its medial tooth). The ten
+reviewed chachlag relations still win by longest match and emit their
+final/isolated onset followed directly by `Aa:isol` (whose leading `MVS` is
+synthesized during canonical normalization by `mongol-norm` 0.5.0); no
+additional chachlag relation is inferred. ZVVNMOD uses the same shapes for UTN K
+and K2: default conversion emits K, while callers with nominal or other context
+can explicitly select K2 with `Utn57ConversionOptions`.
 
 Nirugu is emitted as `Utn57WrittenUnit::Nirugu` with `Utn57Position::Control`; no
 positional Nirugu form is invented.
@@ -260,14 +262,20 @@ unchanged and delimit adjacent shape runs. `U+202F` also delimits adjacent runs,
 not passthrough: it is the [detached-suffix boundary](#the-detached-suffix-boundary) and is
 read back as UTN #57 `MVS`.
 The normalizer may independently emit ZWJ while encoding positioned written units;
-that output is preserved without consuming or deduplicating input ZWJ. Such a joiner
-is invented — input ZWJ never enters a run — and marks a run that begins or ends with a
-joined-form glyph ZVVNMOD has no unjoined form of, and whose joined and unjoined forms
-are not reviewed as equivalent under `mongol-norm` 0.4.2's canonical control policy
-(`mng-canonical/5`). `convert_zvvnmod_to_utn57_with_warnings`
-returns the same text together with one `Utn57ConversionWarning::InventedZwj` per such run,
-naming the run's codes; the `zvvnmod-to-utn57` binary prints them to stderr. That is how the
-missing `G i O f` (Satsrag/meco-rust#32) showed up, and how the next gap will. Every other character outside the formal shape inventory—including Unicode
+that output is preserved without consuming or deduplicating input ZWJ. When a
+joiner remains in the run's canonical written-unit shape (`Shaper::canonical_positioned_units`),
+it is an invented edge-padding joiner — input ZWJ never enters a run — marking a
+run that begins or ends with a joined-form glyph ZVVNMOD has no unjoined form of,
+and whose joined and unjoined forms are not reviewed as equivalent under
+`mongol-norm` 0.5.0's canonical control policy (`mng-canonical/6`). A `U+200D`
+synthesized solely by `mongol-norm` 0.5.0's C3/C4 standalone tail contraction
+(encoding closed `O_INIT AA_FINA` / `I_INIT AA_FINA` as `‍ᠪ᠋` `[zwj, b, fvs1]` /
+`‍ᠭ᠌` `[zwj, g, fvs2]`) does not appear in the canonical shape and does not trigger
+`InventedZwj`. `convert_zvvnmod_to_utn57_with_warnings` returns the same text
+together with one `Utn57ConversionWarning::InventedZwj` per run requiring an
+invented edge-padding joiner, naming the run's codes; the `zvvnmod-to-utn57`
+binary prints them to stderr. That is how the missing `G i O f`
+(Satsrag/meco-rust#32) showed up, and how the next gap will. Every other character outside the formal shape inventory—including Unicode
 punctuation, digits, whitespace, ordinary mixed text, emoji, and non-ZVVNMOD private-use
 values—preserves its original code point and order. Source-specific aliases such as MenkShape
 `U+E23F..=U+E242` belong to an upstream source converter and are not interpreted here. Legacy
@@ -319,7 +327,7 @@ both `U+0020` would leave the reverse direction guessing which spaces separate
 words and which separate a stem from its suffix.
 
 A boundary before a chachlag ᠠ/ᠡ needs no `U+202F` separator — `Aa:isol` carries
-its own implicit leading `MVS` in `mongol-norm` 0.4.2 (so explicit `MVS` before
+its own implicit leading `MVS` in `mongol-norm` 0.5.0 (so explicit `MVS` before
 `Aa:isol` is rejected with `Error::RedundantChachlagMvs`), shaping absorbs a
 chachlag `Mvs` into `Aa:isol`, and `E03B E00D` above matches one of the ten
 chachlag pair rows. Every `MVS` record in `Utn57PositionedWrittenUnit` is
@@ -339,26 +347,33 @@ still mark one boundary — there is nothing between them to separate — and ar
 written as one `MVS`; `convert_zvvnmod_to_utn57_with_warnings` reports the
 repetition as `Utn57ConversionWarning::CollapsedSuffixSeparators`, in case it
 was not a slip ([meco-rust#40](https://github.com/Satsrag/meco-rust/issues/40)).
-Under `mongol-norm` 0.4 (`mng-canonical/5`), consecutive `MVS` controls in
+Under `mongol-norm` 0.5.0 (`mng-canonical/6`), consecutive `MVS` controls in
 UTN #57 input also collapse into a single `Mvs` unit during shaping, so both
 directions fold a repeated boundary into one.
 
 ### Non-joining breaks (`ZWNJ`, `U+200C`)
 
-In `mongol-norm` 0.4, `U+200C ZERO WIDTH NON-JOINER` is a Mongolian word
-character that breaks the cursive joining chain while remaining transparent to
-contextual shaping rules (such as vowel harmony), and redundant ZWNJs are
-dropped when the break does not change either adjacent letter's glyph form.
+In `mongol-norm` 0.5.0 (`mng-canonical/6`), `U+200C ZERO WIDTH NON-JOINER` is a
+Mongolian word character that breaks the cursive joining chain while remaining
+transparent to contextual shaping rules (such as vowel harmony). Redundant ZWNJs
+are dropped when the break does not change either adjacent letter's glyph form,
+while Z-Keep preserves a tooth-preventing `ZWNJ` in `<bowed> + ZWNJ + Aa:fina`
+(such as `ᠪ‌ᠠ᠌` `[b, zwnj, a, fvs2]`).
 Just like `ZWJ`, `ZWNJ` only determines the joining positions (`init` / `medi` /
 `fina` / `isol`) of adjacent units and is not emitted into the ZVVNMOD stream;
-when converting back to UTN #57, `mongol-norm` 0.4.2 synthesizes `ZWNJ` across
-non-joining sub-chain and `Nirugu` boundaries, keeping `U+200C` only where
-required to realize the target glyph shapes.
+when converting back to UTN #57, `mongol-norm` 0.5.0 synthesizes `ZWNJ` across
+non-joining sub-chain and `Nirugu` boundaries (for example, `A_INIT B_FINA AA_FINA`
+normalizes to `ᠠ᠋ᠪ‌ᠠ᠌` `[a, fvs1, b, zwnj, a, fvs2]`), keeping `U+200C` only where
+required to realize the target glyph shapes. Note that at the `PositionedWrittenUnit`
+boundary, `Aa:isol` always synthesizes `MVS` and explicit `ZWNJ` is rejected, so
+a standalone Z-Keep break (`ᠪ‌ᠠ᠌` `[b, zwnj, a, fvs2]` → `[B:init, Aa:isol]` →
+`B_INIT AA_FINA`) cannot distinguish explicit `ZWNJ` from `MVS` or connected
+`B_INIT AA_FINA` (`ᠪᠠ᠋` `[b, a, fvs1]`).
 
 ### Merged glyphs are recomposed, not stored
 
 The table spells every unit in components; `recompose_zvvnmod_codes` merges them
-afterwards, so `B:medi Aa:fina` becomes `B_A_MEDI AA_FINA` rather than
+afterwards, so `B:medi A:medi Aa:fina` becomes `B_A_MEDI AA_FINA` rather than
 `B_MEDI A_MEDI AA_FINA`. This is not cosmetic — downstream converters key on the
 merged codes, and the split spelling picks up a stray MVS:
 
@@ -384,18 +399,20 @@ Substituting a near glyph would change the text silently, which is what
 
 ZVVNMOD encodes glyph shapes, so it merges distinctions UTN #57 keeps: `K` and
 `K2` share one glyph outright, and `Dd:medi`, `Dd:fina`, `H:medi`, `Hx:medi`,
-and `Cr` are each written the same way as a two-unit sequence that also occurs
-in real words. `mongol-norm` 0.4 (`mng-canonical/5`) supplies one duplicate-free
-public written-unit stream. It expands the single-unit duplicates (`Dd:medi →
-O:medi A:medi`, `Dd:fina → O:medi A:fina`, `H:medi → A:medi A:medi`, `Hx:medi →
-N:medi N:medi`, and `Cr → O + O` in every position), merges consecutive
-identical `ZWJ`, `ZWNJ`, and `MVS` controls, and drops redundant `ZWJ` and
-`ZWNJ` units before this crate maps the units. It also contracts `A:medi
-Aa:fina` only when an immediately preceding bowed written unit (`B`, `P`, `F`,
-`G`, `Gx`, `K`, or `K2`) licenses the shared ink; an intervening unit,
-structural boundary, or non-bowed unit prevents the contraction. Reverse
-conversion still emits the same shared ZVVNMOD spelling, so stored ZVVNMOD text
-and the reverse-output contract do not change.
+`Cr`, `G:fina`, `B2`, and `A:isol` are each written the same way as a two-unit
+sequence. `mongol-norm` 0.5.0 (`mng-canonical/6`) supplies one duplicate-free
+public written-unit stream via pure single-pass expansion (`E1–E9`):
+`Dd:medi → O:medi A:medi`, `Dd:fina → O:medi A:fina`, `H:medi → A:medi A:medi`,
+`Hx:medi → N:medi N:medi`, `Cr → O + O` in every position, `G:fina → I + Aa`,
+`B2 → O + Aa`, `<bowed> [Zwj*] Aa:fina → <bowed> [Zwj*] A + Aa` (for the seven
+bowed units `B`, `P`, `F`, `G`, `Gx`, `K`, `K2`), and `A:isol → A + Aa`,
+followed by control canonicalization. The four chain-tail contractions (`C1–C4`,
+including standalone `O + Aa → ‍ᠪ᠋` `[zwj, b, fvs1]` and `I + Aa → ‍ᠭ᠌`
+`[zwj, g, fvs2]`) run only inside normalization. Because `Aa:fina` now maps
+directly to `AA_FINA` (`U+E00D`), reverse conversion emits the same shared
+ZVVNMOD spellings for words (with standalone `‍ᠪ᠋` / `‍ᠭ᠌` spelling as
+`O_INIT AA_FINA` / `I_INIT AA_FINA`), and recomposes `<bowed> + A:medi` into
+its merged ZVVNMOD glyph.
 
 For the same reason, `Unicode → ZVVNMOD → Unicode` is not lossless and is not a
 correctness metric here. The property the table owes is
@@ -447,7 +464,7 @@ match convert_zvvnmod_to_utn57(text) {
 }
 ```
 
-The `mongol-norm = "0.4.2"` dependency provides the duplicate-free public written-unit stream
+The `mongol-norm = "0.5.0"` dependency provides the duplicate-free public written-unit stream
 used by reverse conversion. `Cargo.lock` records the exact resolved release for
 reproducible application and CLI builds.
 

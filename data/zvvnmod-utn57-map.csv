@@ -1,4 +1,4 @@
-# metadata={"schema":"zvvnmod-utn57-runtime-map-v1","baseline":"sha256:19c6a20c222da16631f86cf271163d4ab43ea122957d55cc1e73b5e454fa23e2"}
+# metadata={"schema":"zvvnmod-utn57-runtime-map-v1","baseline":"sha256:ba68de4e892c945abd92e11892343835902d84e720dcedf226a7b8f89b421096"}
 id,sources,targets,note
 source:A_INIT,A_INIT,A:init,
 source:A_MEDI,A_MEDI,A:medi,
@@ -91,7 +91,6 @@ target:Hx:medi,N_MEDI N_MEDI,Hx:medi,
 target:K2:init,K_INIT,K2:init,
 target:K2:medi,K_MEDI,K2:medi,
 target:K2:fina,K_FINA,K2:fina,
-context:A_MEDI_AA_FINA,A_MEDI AA_FINA,Aa:fina,A_MEDI and AA_FINA jointly represent a connected Aa final.
 chachlag:M_FINA_AA_FINA,M_FINA AA_FINA,M:fina Aa:isol,UTN chachlag onset-plus-suffix shape alignment.
 chachlag:L_FINA_AA_FINA,L_FINA AA_FINA,L:fina Aa:isol,UTN chachlag onset-plus-suffix shape alignment.
 chachlag:S_FINA_AA_FINA,S_FINA AA_FINA,S:fina Aa:isol,UTN chachlag onset-plus-suffix shape alignment.

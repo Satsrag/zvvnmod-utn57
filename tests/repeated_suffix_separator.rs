@@ -86,7 +86,7 @@ fn boundaries_are_numbered_in_input_order() {
 
 #[test]
 fn the_reverse_direction_still_reads_its_input_faithfully() {
-    // Under mongol-norm 0.4.0 (mng-canonical/5), consecutive MVS controls in
+    // Under mongol-norm 0.5.0 (mng-canonical/6), consecutive MVS controls in
     // UTN #57 input collapse to a single `WrittenUnit::Mvs` during shaping,
     // matching the forward direction's single-boundary rule.
     assert_eq!(

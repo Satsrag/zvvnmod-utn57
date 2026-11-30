@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- Upgrade the normalization and shaping backend from `mongol-norm` 0.4.2 (`mng-canonical/5`) to `mongol-norm` 0.5.0 (`mng-canonical/6`).
+- Align the reviewed mapping contract (`Satsrag/satsrag.github.io@0d8e512ccdcf7f440ec33a37949ef16e0ce8ffb4`, 146 relations) and derived reverse table with `mongol-norm` 0.5.0's single-pass expansion (`E1–E9`, including `G:fina → I+Aa`, `B2 → O+Aa`, `<bowed> [Zwj*] Aa:fina → <bowed> [Zwj*] A+Aa`, and `A:isol → A+Aa`): remove `context:A_MEDI_AA_FINA` on the forward path (preserving medial teeth in non-bowed sequences like `N_INIT A_MEDI AA_FINA` → `ᠨᠠᠠ᠋` `[n, a, a, fvs1]`) and derive `unit:Aa:fina → AA_FINA` (`U+E00D`) on the reverse path so `convert_utn57_run_to_zvvnmod` consumes the expanded stream (`[B:init, A:medi, Aa:fina]` → `[B_A_INIT, AA_FINA]`).
+- Standalone `‍ᠭ᠌` `[zwj, g, fvs2]` and `‍ᠪ᠋` `[zwj, b, fvs1]` now spell `I_INIT AA_FINA` (`U+E04D U+E00D`) and `O_INIT AA_FINA` (`U+E001 U+E00D`) in reverse conversion; on the forward path, `convert_zvvnmod_to_utn57_with_warnings` counts invented joiners from `Shaper::canonical_positioned_units`, exempting `U+200D` synthesized solely by `mng-canonical/6` C3/C4 standalone tail contraction while still reporting genuine open-edge joiners.
+- Document `mng-canonical/6` Z-Keep (`<bowed> + ZWNJ + Aa:fina`) behavior: `A_INIT B_FINA AA_FINA` preserves `ZWNJ` (`ᠠ᠋ᠪ‌ᠠ᠌` `[a, fvs1, b, zwnj, a, fvs2]`), `B_INIT AA_FINA` normalizes to `ᠪᠠ᠋` `[b, a, fvs1]`, and the `PositionedWrittenUnit` boundary cannot distinguish explicit `ZWNJ` from `MVS` before `Aa:isol`.
+
 ## [0.4.1] - 2026-11-15
 
 ### Changed
