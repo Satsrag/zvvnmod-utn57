@@ -114,3 +114,29 @@ fn recomposition_is_exposed_on_its_own() {
     assert_eq!(recompose_zvvnmod_codes(&[B_INIT, A_MEDI]), [B_A_INIT]);
     assert_eq!(recompose_zvvnmod_codes(&[]), []);
 }
+
+#[test]
+fn expanded_tail_units_spell_cleanly_in_zvvnmod() {
+    // E6 G:fina (`ᠪᠢᠴᠢᠭ`), E7 B2:fina (`ᠠ᠋ᠪ᠋`), E9 A:isol (`ᠡ`), and standalone
+    // `‍ᠭ᠌` [zwj, g, fvs2] / `‍ᠪ᠋` [zwj, b, fvs1].
+    assert_eq!(
+        hex(&convert_utn57_to_zvvnmod("\u{182A}\u{1822}\u{1834}\u{1822}\u{182D}").unwrap()),
+        "E07F E04B E006 E006 E00D"
+    );
+    assert_eq!(
+        hex(&convert_utn57_to_zvvnmod("\u{1820}\u{180B}\u{182A}\u{180B}").unwrap()),
+        "E000 E008 E00D"
+    );
+    assert_eq!(
+        hex(&convert_utn57_to_zvvnmod("\u{1821}").unwrap()),
+        "E000 E00D"
+    );
+    assert_eq!(
+        hex(&convert_utn57_to_zvvnmod("\u{200D}\u{182D}\u{180C}").unwrap()),
+        "E04D E00D"
+    );
+    assert_eq!(
+        hex(&convert_utn57_to_zvvnmod("\u{200D}\u{182A}\u{180B}").unwrap()),
+        "E001 E00D"
+    );
+}

@@ -122,9 +122,13 @@ pub fn recompose_zvvnmod_codes(codes: &[ZvvnmodCode]) -> Vec<ZvvnmodCode> {
 /// Reviewed longest-match replacement resolves the chachlag pairs
 /// (`X:fina Aa:isol` / `I:isol Aa:isol` → merged or component chachlag codes)
 /// before the single-unit rows, then [`recompose_zvvnmod_codes`] merges
-/// component runs into their merged glyphs. Every explicit `MVS` record is
-/// emitted as [`ZVVNMOD_SUFFIX_SEPARATOR`], the `U+202F` ZVVNMOD writes a
-/// detached-suffix boundary with.
+/// component runs into their merged glyphs. Aligned with `mongol-norm` 0.5.0's
+/// single-pass expanded shaping stream, `Aa:fina` maps directly to bare
+/// `AA_FINA` (`U+E00D`), so bowed ligatures arrive expanded as
+/// `<bowed> + A:medi + Aa:fina` (e.g., `[B:init, A:medi, Aa:fina]` →
+/// `[B_A_INIT, AA_FINA]`). Every explicit `MVS` record is emitted as
+/// [`ZVVNMOD_SUFFIX_SEPARATOR`], the `U+202F` ZVVNMOD writes a detached-suffix
+/// boundary with.
 ///
 /// # Errors
 ///
@@ -182,8 +186,10 @@ mod tests {
 
     #[test]
     fn a_component_pair_is_recomposed_into_its_merged_glyph() {
-        // B:init + Aa:fina spells B_INIT A_MEDI AA_FINA, which merges to B_A_INIT.
-        let units = [UTN57_B_INIT, crate::UTN57_AA_FINA];
+        // Under mongol-norm 0.5.0 single-pass expansion (E8), ᠪᠠ shapes to
+        // B:init + A:medi + Aa:fina, which spells B_INIT A_MEDI AA_FINA and
+        // merges to B_A_INIT AA_FINA.
+        let units = [UTN57_B_INIT, UTN57_A_MEDI, crate::UTN57_AA_FINA];
 
         assert_eq!(
             convert_utn57_run_to_zvvnmod(&units).unwrap(),
@@ -193,7 +199,7 @@ mod tests {
 
     #[test]
     fn the_medial_pair_merges_the_same_way() {
-        let units = [UTN57_B_MEDI, crate::UTN57_AA_FINA];
+        let units = [UTN57_B_MEDI, UTN57_A_MEDI, crate::UTN57_AA_FINA];
 
         assert_eq!(
             convert_utn57_run_to_zvvnmod(&units).unwrap(),

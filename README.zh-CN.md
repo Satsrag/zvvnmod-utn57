@@ -11,7 +11,7 @@
 - 生成 `merged ZVVNMOD code → component ZVVNMOD code sequence` 分解 Map；
 - 从输入 stream 删除旧 FVS1/FVS2/FVS3/MVS/FVS4；
 - 生成 30 条用户确认的 `Ir_fina` 替换规则；
-- 生成包含97个 positioned UTN #57 written units与147条非空 reviewed rows（100条main + 47条particle）的 typed relation；
+- 生成包含97个 positioned UTN #57 written units与146条非空 reviewed rows（99条main + 47条particle）的 typed relation；
 - 对一个 ZVVNMOD shape run 执行 longest-match replacement，得到 positioned UTN #57 written units；
 - 编排完整文本：只转换正式 ZVVNMOD shape codes，把 Nirugu/MVS 作为结构输入处理，翻译分写后缀边界，输入 ZWJ 与其余字符全部原样保留；
 - 通过纯 Rust 的 [`mongol-norm`](https://crates.io/crates/mongol-norm) crate 把 positioned UTN #57 written units 规范化为 canonical Unicode，直接链接进库中。
@@ -155,10 +155,10 @@ B_O_MEDI + IR_FINA → B_UE_FINA
 
 ## Reviewed mapping replacement
 
-直接消费合并网站合同 `Satsrag/satsrag.github.io@2f544dc4a63028eaa270054c99ad67df15e1cae3` 中的CSV：
+直接消费合并网站合同 `Satsrag/satsrag.github.io@0d8e512ccdcf7f440ec33a37949ef16e0ce8ffb4` 中的CSV：
 
 - `data/utn57-written-units.csv` 与网站同名 catalogue 逐字节相同，定义97个 positioned UTN #57 written units，其中包括control `MVS`（`U+180E`）；锁定SHA-256为`2b924e3baeaab7582793585b5911a672037b05b5b65daa2771521839c3e088f6`。
-- `data/zvvnmod-utn57-map.csv` 与网站下载artifact逐字节相同。文件先包含canonical metadata comment，随后是`id,sources,targets,note` CSV header与147条双边非空reviewed sequence relations：100条main mappings和全部47条particle mappings。锁定SHA-256为`666f62bf06b570b7f273b9d2fbb1089038c15b119efc5bb76f27b7bdf7fab025`；独立锁定的reviewed baseline为`sha256:19c6a20c222da16631f86cf271163d4ab43ea122957d55cc1e73b5e454fa23e2`。
+- `data/zvvnmod-utn57-map.csv` 与网站下载artifact逐字节相同。文件先包含canonical metadata comment，随后是`id,sources,targets,note` CSV header与146条双边非空reviewed sequence relations：99条main mappings和全部47条particle mappings。锁定SHA-256为`6b98bc871f61b65e3b8064134b6ae8922d9947232c675efbc8263d5d01d8bcfa`；独立锁定的reviewed baseline为`sha256:ba68de4e892c945abd92e11892343835902d84e720dcedf226a7b8f89b421096`。
 
 生成器验证canonical metadata、exact CSV schemas、row widths、quote transitions、单空格ordered sequences、稳定row ID语法与reviewed ambiguity set。`python3 scripts/check_website_contract.py --website-root ../satsrag-site-mapping-editor`读取网站已合并的Git blobs，证明byte identity，并把原样复制的bytes交给实际generator。
 
@@ -181,10 +181,11 @@ family都返回typed `Utn57ConversionError::UnresolvedAmbiguity`，其中包含�
 candidate row IDs；CSV顺序不会决定语义结果。
 
 reviewed relation同时包含`AA_FINA → Aa:isol`和`AA_FINA → Aa:fina`。因此独占整个run的
-`AA_FINA`选择`Aa:isol`，位于实际word尾部的matched span选择`Aa:fina`。更长的
-`A_MEDI AA_FINA → Aa:fina`会先折叠该sequence，不让任一singleton candidate提前匹配。
+`AA_FINA`选择`Aa:isol`，位于实际word尾部的matched span直接选择`Aa:fina`（不再吞并前置
+`A_MEDI`，因此 `B_A_INIT AA_FINA` 分解为 `[B:init, A:medi, Aa:fina]` 后由 `mongol-norm`
+0.5.0 在规范化内部按 C2 收缩，而非圆弧 `N_INIT A_MEDI AA_FINA` 会完整保留中间齿）。
 十条reviewed chachlag relations仍通过longest match优先，输出各自的final/isolated onset
-及紧随其后的`Aa:isol`（其前置chachlag `MVS` 由 `mongol-norm` 0.4.2 在规范化阶段自动补出）；
+及紧随其后的`Aa:isol`（其前置chachlag `MVS` 由 `mongol-norm` 0.5.0 在规范化阶段自动补出）；
 不推断额外的chachlag relation。ZVVNMOD的K/K2共用shape：
 默认输出K；调用方拥有nominal/context信息时，可通过`Utn57ConversionOptions`显式选择K2。
 
@@ -244,7 +245,8 @@ normalization，不需要任何安装步骤。
 `U+202F` 同样分隔相邻 runs，但它不是 passthrough：它是[分写后缀边界](#分写后缀边界)，
 读回时还原为 UTN #57 `MVS`。
 normalizer 在编码 positioned written units 时可能自行输出 ZWJ；
-该后端输出同样原样保留，不会拿输入 ZWJ 去替换或去重。该连接符由后端补出——输入 ZWJ 不会进入 run——标记该 run 以 ZVVNMOD 没有独立形式的连写字形开头或结尾，且在 `mongol-norm` 0.4.2 的规范控制策略（`mng-canonical/5`）下其连写与非连写字形不等价。`convert_zvvnmod_to_utn57_with_warnings` 返回相同文本，并对每个此类 run 附带一条 `Utn57ConversionWarning::InventedZwj`（指明该 run 的编码）；`zvvnmod-to-utn57` 二进制将其打印到 stderr。正式 shape inventory 之外
+该后端输出同样原样保留，不会拿输入 ZWJ 去替换或去重。当某个连接符留在规范 written-unit 序列
+（`Shaper::canonical_positioned_units`）中时，它属于后端补出的残缺边界连接符——输入 ZWJ 不会进入 run——标记该 run 以 ZVVNMOD 没有独立形式的连写字形开头或结尾，且在 `mongol-norm` 0.5.0 的规范控制策略（`mng-canonical/6`）下其连写与非连写字形不等价。反之，仅由 `mongol-norm` 0.5.0 的 C3/C4 独立链尾收缩产出的前导 `U+200D`（把首尾闭合的 `O_INIT AA_FINA` / `I_INIT AA_FINA` 编码为 `‍ᠪ᠋` `[zwj, b, fvs1]` / `‍ᠭ᠌` `[zwj, g, fvs2]`）不会出现在规范形状中，因此不触发 `InventedZwj` 告警。`convert_zvvnmod_to_utn57_with_warnings` 返回相同文本，并对每个需要残缺边界连接符的 run 附带一条 `Utn57ConversionWarning::InventedZwj`（指明该 run 的编码）；`zvvnmod-to-utn57` 二进制将其打印到 stderr。正式 shape inventory 之外
 的所有字符——包括 Unicode 标点、数字、空白、普通混合文本、emoji 和非 ZVVNMOD PUA——
 都按原 code point 和原顺序保留。MenkShape `U+E23F..=U+E242` 等 source-specific aliases
 由上游 source converter 处理，本库不解释其语义。旧 ZVVNMOD `U+E140..=U+E144`
@@ -292,7 +294,7 @@ utn57-to-zvvnmod '<mongolian-text>'
 ——转换为 `E042 E005 E03B E00D 202F E04D E006 E00C`，读回时 `MVS` 完好。两种空格
 必须分开才能做到这一点：若都写成 `U+0020`，反向转换只能猜哪些空格分词、哪些分写后缀。
 
-chachlag ᠠ/ᠡ 之前的边界不需要 `U+202F` 分隔符——在 `mongol-norm` 0.4.2 中，`Aa:isol`
+chachlag ᠠ/ᠡ 之前的边界不需要 `U+202F` 分隔符——在 `mongol-norm` 0.5.0 中，`Aa:isol`
 自带隐式前置 `MVS`（显式传入前置 `MVS` 会以 `Error::RedundantChachlagMvs` 拒绝），shaping
 阶段也会把紧邻孤立 `Aa` 前的 `Mvs` 吸收进 `Aa:isol`，上面的 `E03B E00D` 就命中十条
 chachlag 二元组之一。因此 `Utn57PositionedWrittenUnit` 流中的 `MVS` 记录专门表示分写后缀边界。
@@ -307,22 +309,27 @@ ZVVNMOD 的，下游各 spoke 都把它渲染成一个多余控制符
 同一处分写后缀边界只能跨越一次，`MVS` 在词干末字母与后缀首字母之间也只能出现一次。
 因此连续两个及以上的 `U+202F` 仍只标记一个边界，正向转换只输出一个 `MVS`，并由
 `convert_zvvnmod_to_utn57_with_warnings` 报告 `Utn57ConversionWarning::CollapsedSuffixSeparators`
-（[meco-rust#40](https://github.com/Satsrag/meco-rust/issues/40)）。在 `mongol-norm` 0.4
-（`mng-canonical/5`）下，UTN #57 输入中连续的 `MVS` 控制符在 shaping 阶段也会折叠为单个
+（[meco-rust#40](https://github.com/Satsrag/meco-rust/issues/40)）。在 `mongol-norm` 0.5.0
+（`mng-canonical/6`）下，UTN #57 输入中连续的 `MVS` 控制符在 shaping 阶段也会折叠为单个
 `Mvs` 单位，因此正反两个方向都会将重复边界折叠为一个。
 
 ### 非连写断开（`ZWNJ`，`U+200C`）
 
-在 `mongol-norm` 0.4 中，`U+200C ZERO WIDTH NON-JOINER` 是蒙古文词内字符：它断开连写链，
-同时对上下文规则（如元音和谐）保持透明，且当断开不改变相邻字母字形时会作为冗余 ZWNJ 被移除。
-与 `ZWJ` 一样，`ZWNJ` 仅用于确定相邻单位的连写位置（`init` / `medi` / `fina` / `isol`），
-不在 ZVVNMOD 字形码流中输出 `U+200C`；当从 ZVVNMOD 转回 UTN #57 时，`mongol-norm` 0.4.2
-会在断开的子链及非连写 `Nirugu` 边界自动补上 `ZWNJ`，并仅在必须靠 `ZWNJ` 才能实现字形时保留 `U+200C`。
+在 `mongol-norm` 0.5.0（`mng-canonical/6`）中，`U+200C ZERO WIDTH NON-JOINER` 是蒙古文词内字符：
+它断开连写链，同时对上下文规则（如元音和谐）保持透明；当断开不改变相邻字母字形时会作为冗余 ZWNJ
+被移除，而 Z-Keep 规则会保留 `<bowed> + ZWNJ + Aa:fina` 中用于阻断合字长齿的 `ZWNJ`（如 `ᠪ‌ᠠ᠌`
+`[b, zwnj, a, fvs2]`）。与 `ZWJ` 一样，`ZWNJ` 仅用于确定相邻单位的连写位置（`init` / `medi` /
+`fina` / `isol`），不在 ZVVNMOD 字形码流中输出 `U+200C`；当从 ZVVNMOD 转回 UTN #57 时，`mongol-norm`
+0.5.0 会在断开的子链及非连写 `Nirugu` 边界自动补上 `ZWNJ`（例如 `A_INIT B_FINA AA_FINA` 会规范化为
+`ᠠ᠋ᠪ‌ᠠ᠌` `[a, fvs1, b, zwnj, a, fvs2]`），并仅在必须靠 `ZWNJ` 才能实现字形时保留 `U+200C`。
+已知边界：在 `PositionedWrittenUnit` 接口层，`Aa:isol` 固定合成 `MVS` 且拒绝显式 `ZWNJ`，因此独立的
+Z-Keep 断开（`ᠪ‌ᠠ᠌` `[b, zwnj, a, fvs2]` → `[B:init, Aa:isol]` → `B_INIT AA_FINA`）无法区分显式 `ZWNJ`
+与 `MVS`，而未合并的 `B_INIT AA_FINA` 在正向按 `target:Aa:fina` 规范化为 `ᠪᠠ᠋` `[b, a, fvs1]`。
 
 ### 联合字形由运行时合并，不写进表
 
 表里一律写组件形式，之后由 `recompose_zvvnmod_codes` 合并，所以
-`B:medi Aa:fina` 得到 `B_A_MEDI AA_FINA` 而不是 `B_MEDI A_MEDI AA_FINA`。
+`B:medi A:medi Aa:fina` 得到 `B_A_MEDI AA_FINA` 而不是 `B_MEDI A_MEDI AA_FINA`。
 这不是美观问题——下游转换器按联合码查表，拆开的写法会多出一个 MVS：
 
 | ᠪᠠ 后缀的 ZVVNMOD 写法 | 经 meco-core → Delehi |
@@ -343,12 +350,13 @@ ZVVNMOD 的，下游各 spoke 都把它渲染成一个多余控制符
 ### 反向无法还原的部分
 
 ZVVNMOD 编码的是字形，因此合并了 UTN #57 保留的区分：`K` 与 `K2` 共用一个字形；
-`Dd:medi`、`Dd:fina`、`H:medi`、`Hx:medi` 与 `Cr` 各自与一个同样出现在真实词里的两单位序列写法相同。
-`mongol-norm` 0.4（`mng-canonical/5`）提供统一的公开无重复 written-unit 流：先展开五个单单位重复编码（`Dd:medi → O:medi A:medi`、`Dd:fina → O:medi A:fina`、
-`H:medi → A:medi A:medi`、`Hx:medi → N:medi N:medi` 以及所有位置的 `Cr → O + O`），合并连续相同的 `ZWJ`、`ZWNJ`、`MVS` 控制符，并移除冗余的 `ZWJ` 与 `ZWNJ`，再交给本库映射。它只在紧邻的前一单位是 bowed
-written unit（`B`、`P`、`F`、`G`、`Gx`、`K`、`K2`）时折叠
-`A:medi Aa:fina`；中间插入其他单位、结构边界或前一单位不是 bowed 时均不折叠。
-反向转换仍输出同一个共享 ZVVNMOD 写法，因此既有 ZVVNMOD 文本和反向输出契约不变。
+`Dd:medi`、`Dd:fina`、`H:medi`、`Hx:medi`、`Cr`、`G:fina`、`B2` 与 `A:isol` 各自与一个两单位序列写法相同。
+`mongol-norm` 0.5.0（`mng-canonical/6`）通过纯单趟展开（`E1–E9`）提供统一的公开无重复 written-unit 流：
+`Dd:medi → O:medi A:medi`、`Dd:fina → O:medi A:fina`、`H:medi → A:medi A:medi`、
+`Hx:medi → N:medi N:medi`、所有位置的 `Cr → O + O`、`G:fina → I + Aa`、`B2 → O + Aa`、
+`<bowed> [Zwj*] Aa:fina → <bowed> [Zwj*] A + Aa`（涵盖 `B`、`P`、`F`、`G`、`Gx`、`K`、`K2` 七个圆弧单位）以及 `A:isol → A + Aa`，
+随后执行控制符规范化；4 条链尾收缩（`C1–C4`，含独立 `O + Aa → ‍ᠪ᠋` `[zwj, b, fvs1]` 与 `I + Aa → ‍ᠭ᠌` `[zwj, g, fvs2]`）仅在规范化内部执行。
+由于 `Aa:fina` 直接映射到 `AA_FINA`（`U+E00D`），反向转换对词内共享拼法保持不变（孤立 `‍ᠪ᠋` / `‍ᠭ᠌` 对应 `O_INIT AA_FINA` / `I_INIT AA_FINA`），并将 `<bowed> + A:medi` 合并回联合 ZVVNMOD 字形。
 
 同理，`Unicode → ZVVNMOD → Unicode` 本就有损，不能用作正确性标准。这张表真正
 该保证的是 `positioned units → ZVVNMOD → positioned units`，
@@ -396,7 +404,7 @@ match convert_zvvnmod_to_utn57(text) {
 }
 ```
 
-`mongol-norm = "0.4.2"` 提供反向转换所消费的公开无重复 written-unit 流。
+`mongol-norm = "0.5.0"` 提供反向转换所消费的公开无重复 written-unit 流。
 `Cargo.lock` 会记录精确解析到的版本，确保 application 和 CLI 构建可复现。
 
 ## 验证

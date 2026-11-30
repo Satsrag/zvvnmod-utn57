@@ -20,18 +20,21 @@ const CODE_NAMES: &str = include_str!("../src/generated/zvvnmod_codes.rs");
 /// round-trip without the caller supplying the variant.
 const K2_ROWS: [&str; 3] = ["K2:init", "K2:medi", "K2:fina"];
 
+/// `Aa:fina` shares `AA_FINA` (`U+E00D`) with `Aa:isol`: alone as a whole run
+/// (`Isol`), `AA_FINA` resolves to `Aa:isol`; in final position (`Fina`, after
+/// an onset) it resolves to `Aa:fina`.
+const POSITIONAL_SHARED_ROWS: [&str; 1] = ["Aa:fina"];
+
 /// UTN units that ZVVNMOD writes as a sequence of other units: it has no
 /// separate glyph for them.
 ///
-/// All nine round-trip through the forward map, which maps each shared spelling
-/// back to its composite. Six of the nine are unambiguous in practice. Their two-unit reading is legal
-/// UTN spelling but not conformant, and it never occurs: counted over 2268
-/// shaped samples (this crate's 276-word natural list plus mongol-norm's 1992
-/// golden vectors), `A:init Aa:isol`, `A:medi Aa:isol`, `O:medi Aa:isol`,
-/// `O:init O:medi`, `I:medi Aa:isol` and `N:medi N:medi` appear zero times,
-/// while the composites they collide with appear 5, 137, 3, 6, 122 and 136
-/// times. For those the composite is the only reading and the trip back is
-/// lossless.
+/// All eight round-trip through the forward map, which maps each shared spelling
+/// back to its composite. Five of the eight are unambiguous under `mongol-norm`
+/// 0.5.0 because single-pass expansion (`E4`–`E7`, `E9`) unifies each composite
+/// with its expanded pair (`A:isol` ≡ `A:init Aa:fina`, `B2:fina` ≡
+/// `O:medi Aa:fina`, `Cr:init` ≡ `O:init O:medi`, `G:fina` ≡ `I:medi Aa:fina`,
+/// `Hx:medi` ≡ `N:medi N:medi`), so both readings normalize to the exact same
+/// canonical Unicode.
 ///
 /// The other three are genuinely ambiguous — both readings occur in real words:
 /// `Dd:medi` against `O:medi A:medi` (17 witnesses, ᠮᠣᠩᠭᠣᠯ), `Dd:fina` against
@@ -40,14 +43,13 @@ const K2_ROWS: [&str; 3] = ["K2:init", "K2:medi", "K2:fina"];
 ///
 /// `every_composite_unit_is_still_ambiguous` derives this list from the table
 /// and asserts it is exactly these, so a table change surfaces here.
-const COMPOSITE_UNITS: [(&str, &str); 9] = [
-    ("A:isol", "A:init Aa:isol"),
-    ("Aa:fina", "A:medi Aa:isol"),
-    ("B2:fina", "O:medi Aa:isol"),
+const COMPOSITE_UNITS: [(&str, &str); 8] = [
+    ("A:isol", "A:init Aa:fina"),
+    ("B2:fina", "O:medi Aa:fina"),
     ("Cr:init", "O:init O:medi"),
     ("Dd:medi", "O:medi A:medi"),
     ("Dd:fina", "O:medi A:fina"),
-    ("G:fina", "I:medi Aa:isol"),
+    ("G:fina", "I:medi Aa:fina"),
     ("H:medi", "A:medi A:medi"),
     ("Hx:medi", "N:medi N:medi"),
 ];
@@ -161,7 +163,9 @@ fn every_reverse_row_names_real_zvvnmod_codes() {
 fn every_reverse_row_round_trips_through_the_forward_converter() {
     let mut failures = Vec::new();
     for row in rows() {
-        if K2_ROWS.contains(&row.sources.as_str()) {
+        if K2_ROWS.contains(&row.sources.as_str())
+            || POSITIONAL_SHARED_ROWS.contains(&row.sources.as_str())
+        {
             continue;
         }
         let units = convert_zvvnmod_run(&recompose(&row.codes))
@@ -179,6 +183,26 @@ fn every_reverse_row_round_trips_through_the_forward_converter() {
         failures.is_empty(),
         "reverse rows that do not round-trip:\n{}",
         failures.join("\n")
+    );
+}
+
+#[test]
+fn aa_fina_shares_aa_fina_code_and_resolves_by_position() {
+    let row = rows()
+        .into_iter()
+        .find(|r| r.sources == "Aa:fina")
+        .expect("Aa:fina row must exist");
+    assert_eq!(row.codes, [zvvnmod_utn57::AA_FINA]);
+
+    // Alone (`Isol` span), AA_FINA resolves to Aa:isol.
+    let isolated = convert_zvvnmod_run(&row.codes).unwrap();
+    assert_eq!(isolated, [zvvnmod_utn57::UTN57_AA_ISOL]);
+
+    // In final position after an onset (`Fina` span), AA_FINA resolves to Aa:fina.
+    let connected = convert_zvvnmod_run(&[zvvnmod_utn57::N_INIT, row.codes[0]]).unwrap();
+    assert_eq!(
+        connected,
+        [zvvnmod_utn57::UTN57_N_INIT, zvvnmod_utn57::UTN57_AA_FINA]
     );
 }
 

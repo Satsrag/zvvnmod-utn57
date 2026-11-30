@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "mongol-norm"
-version = "0.4.2"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4942430651377af8ba4825bf3a7dba66711cef7be9ed0e6a98faf7c0b8f50156"
+checksum = "146045cf01723f2c438e538b843a6c69a52b6f05dff143000b9fb0f46c4ed83d"
 
 [[package]]
 name = "zvvnmod-utn57"

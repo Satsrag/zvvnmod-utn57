@@ -1186,13 +1186,6 @@ pub static ZVVNMOD_TO_UTN57_MAPPINGS: &[ZvvnmodToUtn57Mapping] = &[
         targets: &[UTN57_K2_FINA],
         intrinsic_position: Some(Utn57Position::Fina),
     },
-    // context:A_MEDI_AA_FINA
-    ZvvnmodToUtn57Mapping {
-        id: "context:A_MEDI_AA_FINA",
-        sources: &[A_MEDI, AA_FINA],
-        targets: &[UTN57_AA_FINA],
-        intrinsic_position: Some(Utn57Position::Fina),
-    },
     // chachlag:M_FINA_AA_FINA
     ZvvnmodToUtn57Mapping {
         id: "chachlag:M_FINA_AA_FINA",

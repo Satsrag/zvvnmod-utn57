@@ -1,12 +1,13 @@
-//! Regression contract for the duplicate-free written-unit stream and canonical
-//! control policy (`mng-canonical/5`) provided by `mongol-norm` 0.4.2.
+//! Regression contract for the duplicate-free single-pass written-unit stream
+//! and canonical control policy (`mng-canonical/6`) provided by `mongol-norm` 0.5.0.
 
 use zvvnmod_utn57::{
     convert_utn57_to_zvvnmod, convert_zvvnmod_to_utn57,
     mongol_norm::{Error, Locale, PositionedWrittenUnit, Shaper, UnitPosition, WrittenUnit},
     normalize_positioned_written_units, shape_utn57_positioned_written_units, Utn57Position,
-    Utn57PositionedWrittenUnit, Utn57WrittenUnit, AA_FINA, A_FINA, A_INIT, A_MEDI, B_INIT,
-    B_I_ISOL, CH_INIT, H_FINA, I_MEDI, L_FINA, M_INIT, NIRUGU,
+    Utn57PositionedWrittenUnit, Utn57WrittenUnit, AA_FINA, A_FINA, A_INIT, A_MEDI, B_A_INIT,
+    B_A_MEDI, B_FINA, B_INIT, B_I_ISOL, CH_INIT, H_FINA, I_INIT, I_MEDI, L_FINA, M_INIT, NIRUGU,
+    O_INIT, O_MEDI,
 };
 
 fn units(records: &[Utn57PositionedWrittenUnit]) -> Vec<Utn57WrittenUnit> {
@@ -123,13 +124,14 @@ fn cr_expands_to_o_plus_o_in_all_positions() {
 }
 
 #[test]
-fn final_a_aa_contracts_only_immediately_after_a_bowed_written_unit() {
+fn bowed_aa_fina_expands_in_shape_and_contracts_inside_normalization() {
     use Utn57WrittenUnit::{
         Aa as Uaa, Gx as Ugx, A as Ua, B as Ub, F as Uf, G as Ug, K as Uk, K2 as Uk2, N as Un,
         P as Up,
     };
     use WrittenUnit::{Aa, Gx, A, B, F, G, K, K2, N, P};
 
+    let shaper = Shaper::new(Locale::Mng);
     for (bowed, expected) in [
         (B, Ub),
         (P, Up),
@@ -139,8 +141,17 @@ fn final_a_aa_contracts_only_immediately_after_a_bowed_written_unit() {
         (K, Uk),
         (K2, Uk2),
     ] {
-        assert_eq!(shape_normalized(&[bowed, A, Aa]), [expected, Uaa]);
+        // Under mongol-norm 0.5.0 (E8), <bowed> + Aa:fina expands to <bowed> + A + Aa
+        // in `shape()`, while `normalize_written_units` contracts both via C2 to the
+        // exact same canonical Unicode.
+        assert_eq!(shape_normalized(&[bowed, Aa]), [expected, Ua, Uaa]);
+        assert_eq!(shape_normalized(&[bowed, A, Aa]), [expected, Ua, Uaa]);
+        assert_eq!(
+            shaper.normalize_written_units(&[bowed, A, Aa]).unwrap(),
+            shaper.normalize_written_units(&[bowed, Aa]).unwrap()
+        );
     }
+    assert_eq!(shape_normalized(&[N, Aa]), [Un, Uaa]);
     assert_eq!(shape_normalized(&[N, A, Aa]), [Un, Ua, Uaa]);
     assert_eq!(shape_normalized(&[B, A, A, Aa]), [Ub, Ua, Ua, Uaa]);
 }
@@ -421,5 +432,174 @@ fn backend_rejects_explicit_zwnj_and_redundant_chachlag_mvs() {
         ])
         .unwrap_err(),
         Error::RedundantChachlagMvs { index: 0 }
+    );
+}
+
+#[test]
+fn single_pass_expansions_e6_through_e9_round_trip_without_spurious_teeth() {
+    let shaper = Shaper::new(Locale::Mng);
+    assert_eq!(shaper.canonical_version(), Some("mng-canonical/6"));
+
+    // E6: G:fina -> I+Aa in words (`ᠪᠢᠴᠢᠭ`, `ᠯᠭ᠌` [l, g, fvs2]) and standalone
+    // `‍ᠭ` [zwj, g] / `‍ᠭ᠌` [zwj, g, fvs2] -> I_INIT AA_FINA (E04D E00D).
+    let bicig = convert_utn57_to_zvvnmod("\u{182A}\u{1822}\u{1834}\u{1822}\u{182D}").unwrap();
+    assert_eq!(bicig, "\u{E07F}\u{E04B}\u{E006}\u{E006}\u{E00D}");
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&bicig).unwrap(),
+        "\u{182A}\u{1822}\u{180D}\u{1834}\u{1822}\u{180D}\u{182D}\u{180C}"
+    );
+
+    let lone_g_zv = format!(
+        "{}{}",
+        I_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{200D}\u{182D}").unwrap(),
+        lone_g_zv
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{200D}\u{182D}\u{180C}").unwrap(),
+        lone_g_zv
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&lone_g_zv).unwrap(),
+        "\u{200D}\u{182D}\u{180C}"
+    );
+
+    // E7: B2 -> O+Aa in words (`ᠠ᠋ᠪ᠋` [a, fvs1, b, fvs1], `᠊ᠪ᠋` [nirugu, b, fvs1])
+    // and standalone `‍ᠪ᠋` [zwj, b, fvs1] -> O_INIT AA_FINA (E001 E00D).
+    let a_b2 = format!(
+        "{}{}{}",
+        A_INIT.as_char().unwrap(),
+        O_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{1820}\u{180B}\u{182A}\u{180B}").unwrap(),
+        a_b2
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&a_b2).unwrap(),
+        "\u{1820}\u{180B}\u{182A}\u{180B}"
+    );
+    let nirugu_b2 = format!(
+        "{}{}{}",
+        NIRUGU.as_char().unwrap(),
+        O_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{180A}\u{182A}\u{180B}").unwrap(),
+        nirugu_b2
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&nirugu_b2).unwrap(),
+        "\u{180A}\u{182A}\u{180B}"
+    );
+
+    let lone_b2_zv = format!(
+        "{}{}",
+        O_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{200D}\u{182A}\u{180B}").unwrap(),
+        lone_b2_zv
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&lone_b2_zv).unwrap(),
+        "\u{200D}\u{182A}\u{180B}"
+    );
+
+    // E8: <bowed> [Zwj*] Aa:fina -> <bowed> [Zwj*] A+Aa recomposes cleanly without extra teeth.
+    let ba_zv = format!(
+        "{}{}",
+        B_A_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(convert_utn57_to_zvvnmod("\u{182A}\u{1820}").unwrap(), ba_zv);
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{182A}\u{200D}\u{1820}\u{180B}").unwrap(),
+        ba_zv
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&ba_zv).unwrap(),
+        "\u{182A}\u{1820}\u{180B}"
+    );
+
+    let aba_zv = format!(
+        "{}{}{}{}",
+        A_INIT.as_char().unwrap(),
+        A_MEDI.as_char().unwrap(),
+        B_A_MEDI.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{1820}\u{182A}\u{1820}").unwrap(),
+        aba_zv
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&aba_zv).unwrap(),
+        "\u{1820}\u{180B}\u{1820}\u{182A}\u{1820}\u{180B}"
+    );
+
+    // E9: A:isol -> A+Aa maps to A_INIT AA_FINA (E000 E00D) and normalizes back to `ᠠ᠋` [a, fvs1].
+    let a_isol_zv = format!(
+        "{}{}",
+        A_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(convert_utn57_to_zvvnmod("\u{1821}").unwrap(), a_isol_zv);
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{1820}\u{180B}").unwrap(),
+        a_isol_zv
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&a_isol_zv).unwrap(),
+        "\u{1820}\u{180B}"
+    );
+}
+
+#[test]
+fn z_keep_bowed_zwnj_aa_policy_matches_mng_canonical_6_contract() {
+    // Closed-final `A_INIT B_FINA AA_FINA` (`[A:init, B:fina, Aa:fina]`) has a
+    // closed sub-chain boundary after `B:fina`, so mongol-norm 0.5.0 synthesizes
+    // and retains Z-Keep `ZWNJ` -> `ᠠ᠋ᠪ‌ᠠ᠌` (`[a, fvs1, b, zwnj, a, fvs2]`).
+    let a_b_fina_aa = format!(
+        "{}{}{}",
+        A_INIT.as_char().unwrap(),
+        B_FINA.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&a_b_fina_aa).unwrap(),
+        "\u{1820}\u{180B}\u{182A}\u{200C}\u{1820}\u{180C}"
+    );
+
+    // Unmerged `B_INIT AA_FINA` (`[B:init, Aa:fina]`) connects without ZWNJ and
+    // normalizes via E8->C2 to `ᠪᠠ᠋` (`[b, a, fvs1]`).
+    let b_init_aa = format!(
+        "{}{}",
+        B_INIT.as_char().unwrap(),
+        AA_FINA.as_char().unwrap()
+    );
+    assert_eq!(
+        convert_zvvnmod_to_utn57(&b_init_aa).unwrap(),
+        "\u{182A}\u{1820}\u{180B}"
+    );
+
+    // Reverse shaping of `ᠪ‌ᠠ᠌` (`[b, zwnj, a, fvs2]`) drops ZWNJ at the
+    // PositionedWrittenUnit boundary (`[B:init, Aa:isol]`) and spells `B_INIT AA_FINA`.
+    assert_eq!(
+        shape_utn57_positioned_written_units("\u{182A}\u{200C}\u{1820}\u{180C}").unwrap(),
+        vec![
+            Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::B, Utn57Position::Init),
+            Utn57PositionedWrittenUnit::new(Utn57WrittenUnit::Aa, Utn57Position::Isol),
+        ]
+    );
+    assert_eq!(
+        convert_utn57_to_zvvnmod("\u{182A}\u{200C}\u{1820}\u{180C}").unwrap(),
+        b_init_aa
     );
 }

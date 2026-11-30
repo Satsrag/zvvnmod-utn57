@@ -17,11 +17,11 @@ MAPPING = ROOT / "data" / "zvvnmod-utn57-map.csv"
 REVERSE_MAPPING = ROOT / "data" / "utn57-zvvnmod-map.csv"
 TARGETS = ROOT / "data" / "utn57-written-units.csv"
 WEBSITE_CHECKER = ROOT / "scripts" / "check_website_contract.py"
-MAPPING_SHA256 = "666f62bf06b570b7f273b9d2fbb1089038c15b119efc5bb76f27b7bdf7fab025"
+MAPPING_SHA256 = "6b98bc871f61b65e3b8064134b6ae8922d9947232c675efbc8263d5d01d8bcfa"
 TARGETS_SHA256 = "2b924e3baeaab7582793585b5911a672037b05b5b65daa2771521839c3e088f6"
 PARTICLE_RELATIONS_SHA256 = "396563dfa46cad6225fc92d07e7a6cc2e7c563f155bf70351ceb9448fbf75e5e"
-REVERSE_MAPPING_SHA256 = "57df7fc4e57fcf072c96e83f5145ac58010a711d3cba1b74f00bfe4ce218938c"
-TEST_MAPPING_BASELINE = "sha256:19c6a20c222da16631f86cf271163d4ab43ea122957d55cc1e73b5e454fa23e2"
+REVERSE_MAPPING_SHA256 = "31a4275fe4d82b752dbd1fe4ffd7738f2e8737940f8d4b55e4b1f3f2f7041719"
+TEST_MAPPING_BASELINE = "sha256:ba68de4e892c945abd92e11892343835902d84e720dcedf226a7b8f89b421096"
 TEST_MAPPING_METADATA = (
     '# metadata={"schema":"zvvnmod-utn57-runtime-map-v1",'
     f'"baseline":"{TEST_MAPPING_BASELINE}"}}\n'
@@ -362,7 +362,6 @@ class ShapeNamingTests(unittest.TestCase):
         for row_id in (
             "source:AA_FINA",
             "target:Aa:fina",
-            "context:A_MEDI_AA_FINA",
         ):
             marker = f'        id: "{row_id}",'
             self.assertIn(marker, output)
@@ -384,7 +383,7 @@ class ShapeNamingTests(unittest.TestCase):
             mapping = gen.read_utn57_mapping_csv(
                 path, model, gen.read_utn57_targets_csv(TARGETS)
             )
-        self.assertEqual(len(mapping.rules), 147)
+        self.assertEqual(len(mapping.rules), 146)
         self.assertEqual(mapping.baseline, TEST_MAPPING_BASELINE)
 
     def test_mapping_metadata_is_fail_closed(self):
@@ -411,7 +410,7 @@ class ShapeNamingTests(unittest.TestCase):
 
     def test_mapping_csv_rows_are_all_non_empty_ordered_relations(self):
         rows = read_mapping_rows()
-        self.assertEqual(len(rows), 147)
+        self.assertEqual(len(rows), 146)
         self.assertTrue(all(row["sources"] and row["targets"] for row in rows))
         particle_37 = next(row for row in rows if row["id"] == "particle:37")
         self.assertEqual(
@@ -541,7 +540,7 @@ class ShapeNamingTests(unittest.TestCase):
             MAPPING, model, gen.read_utn57_targets_csv(TARGETS)
         )
         self.assertEqual(len(mapping.targets), 97)
-        self.assertEqual(len(mapping.rules), 147)
+        self.assertEqual(len(mapping.rules), 146)
         self.assertEqual(
             mapping.baseline,
             TEST_MAPPING_BASELINE,
@@ -591,14 +590,9 @@ class ShapeNamingTests(unittest.TestCase):
                 "target:Aa:fina": (("AA_FINA",), ("Aa:fina",)),
             },
         )
-        context_rule = next(
-            rule for rule in mapping.rules if rule.id == "context:A_MEDI_AA_FINA"
+        self.assertFalse(
+            any(rule.id == "context:A_MEDI_AA_FINA" for rule in mapping.rules)
         )
-        self.assertEqual(
-            tuple(entry.const_name for entry in context_rule.sources),
-            ("A_MEDI", "AA_FINA"),
-        )
-        self.assertEqual(tuple(target.id for target in context_rule.targets), ("Aa:fina",))
 
     def test_merged_website_checkout_is_directly_consumable(self):
         website_root = ROOT.parent / "satsrag-site-mapping-editor"

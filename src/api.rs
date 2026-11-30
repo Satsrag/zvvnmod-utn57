@@ -1,4 +1,7 @@
-use crate::normalize::{normalize_positioned_written_units, shape_utn57_positioned_written_units};
+use crate::normalize::{
+    normalize_positioned_written_units_with_invented_zwj_count,
+    shape_utn57_positioned_written_units,
+};
 use crate::{
     classify_zvvnmod_text_character, convert_utn57_run_to_zvvnmod, convert_zvvnmod_run,
     zvvnmod_code, Utn57ConversionError, Utn57PositionedWrittenUnit, Utn57ReverseError,
@@ -186,26 +189,33 @@ fn reconstruct_complete_text(
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Utn57ConversionWarning {
-    /// A run was spelled with a ZWJ the input did not carry.
+    /// A run was spelled with an invented edge-padding ZWJ the input did not carry.
     ///
-    /// Input ZWJ is passthrough and never enters a run, so every joiner inside
-    /// a normalized run is one `mongol-norm` invented: the run begins or ends
-    /// with a joined-form glyph (a `medi` at the start, a `medi` or `init` at
-    /// the end) that ZVVNMOD has no unjoined form of, and whose joined and
-    /// unjoined forms are not reviewed as equivalent under `mongol-norm`'s
-    /// canonical control policy (`mng-canonical/5`). `U+E09C` (`G m O f`)
-    /// standing for a whole word was the first such gap (Satsrag/meco-rust#32);
-    /// it is now spelled by `U+E096` (and under `mng-canonical/5`, `G:medi` at
-    /// a segment start is also equivalent to `G:init`). A lone joined-form
-    /// glyph whose joined shape differs from its unjoined one (such as `U+E005`
-    /// `A m`, `U+E001` `O i`, or `U+E00F` `O f`) is reported the same way —
-    /// the ink is right either way.
+    /// Input ZWJ is passthrough and never enters a run, so any joining `Zwj`
+    /// retained in the run's canonical written-unit shape is one `mongol-norm`
+    /// invented: the run begins or ends with a joined-form glyph (a `medi` at
+    /// the start, a `medi` or `init` at the end) that ZVVNMOD has no unjoined
+    /// form of, and whose joined and unjoined forms are not reviewed as
+    /// equivalent under `mongol-norm`'s canonical control policy
+    /// (`mng-canonical/6`). `U+E09C` (`G m O f`) standing for a whole word was
+    /// the first such gap (Satsrag/meco-rust#32); it is now spelled by `U+E096`
+    /// (and under `mng-canonical/6`, `G:medi` at a segment start is also
+    /// equivalent to `G:init`). A lone joined-form glyph whose joined shape
+    /// differs from its unjoined one (such as `U+E005` `A m`, `U+E001` `O i`,
+    /// or `U+E00F` `O f`) is reported the same way — the ink is right either
+    /// way.
+    ///
+    /// By contrast, a `U+200D` synthesized purely by `mongol-norm` 0.5.0's
+    /// C3/C4 standalone tail contraction (encoding closed `[O:init, Aa:fina]` /
+    /// `[I:init, Aa:fina]` as `‍ᠪ᠋` `[zwj, b, fvs1]` / `‍ᠭ᠌` `[zwj, g, fvs2]`)
+    /// is not an edge-padding joiner in the canonical shape and does not
+    /// trigger this warning.
     InventedZwj {
         /// Ordinal of the run among the input's ZVVNMOD runs, from zero.
         run: usize,
         /// The run's codes as classified from the input, legacy controls dropped.
         codes: Vec<ZvvnmodCode>,
-        /// How many `U+200D` the run's spelling carries.
+        /// How many invented edge-padding `U+200D` joiners the run requires.
         count: usize,
     },
     /// A detached-suffix boundary written with more than one separator.
@@ -283,9 +293,10 @@ pub fn convert_zvvnmod_to_utn57_with_warnings(
     for step in &plan.reconstruction {
         match step {
             ReconstructionStep::NormalizedRun(run) => {
-                let normalized =
-                    normalize_positioned_written_units(&plan.positioned_written_unit_runs[*run])?;
-                let count = normalized.matches(INVENTED_JOINER).count();
+                let (normalized, count) =
+                    normalize_positioned_written_units_with_invented_zwj_count(
+                        &plan.positioned_written_unit_runs[*run],
+                    )?;
                 if count > 0 {
                     warnings.push(Utn57ConversionWarning::InventedZwj {
                         run: *run,
@@ -312,9 +323,6 @@ pub fn convert_zvvnmod_to_utn57_with_warnings(
         warnings,
     })
 }
-
-/// `U+200D`: input ZWJ never enters a run, so one inside a normalized run is invented.
-const INVENTED_JOINER: char = '\u{200D}';
 
 /// Convert complete text containing ZVVNMOD shape runs to canonical UTN #57 output.
 ///

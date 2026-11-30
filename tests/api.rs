@@ -45,7 +45,7 @@ fn standard_nirugu_passes_through_between_independently_normalized_runs() {
     // Standard U+180A Nirugu is passthrough (unlike ZVVNMOD's own U+E0E5
     // NIRUGU), so E001 (O:init) and E011 (U:fina) normalize as two separate
     // runs around it: O:init keeps its trailing ZWJ, and lone U:fina drops its
-    // redundant leading ZWJ under mng-canonical/5 (U:fina ≡ U:isol -> ᠤ᠋)
+    // redundant leading ZWJ under mng-canonical/6 (U:fina ≡ U:isol -> ᠤ᠋)
     // instead of joining across the nirugu into ᠣ᠌.
     assert_eq!(
         convert_zvvnmod_to_utn57("\u{E001}\u{180A}\u{E011}").unwrap(),

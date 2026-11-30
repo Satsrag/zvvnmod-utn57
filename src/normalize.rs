@@ -111,6 +111,35 @@ pub fn normalize_positioned_written_units(
     shaper().normalize_positioned_written_units(&records)
 }
 
+/// Normalize positioned UTN #57 written units and count how many canonical
+/// joining `Zwj` controls remain in the run's canonical written-unit shape.
+///
+/// Under `mongol-norm` 0.5.0 (`mng-canonical/6`), standalone `[O, Aa]` and
+/// `[I, Aa]` chains contract inside normalization (C3/C4) into `‍ᠪ᠋`
+/// (`[zwj, b, fvs1]`) and `‍ᠭ᠌` (`[zwj, g, fvs2]`). Those encoding-level
+/// `U+200D` joiners do not appear in [`Shaper::canonical_positioned_units`] and
+/// are therefore not counted as invented edge-padding joiners, whereas genuine
+/// open-edge joiners (such as lone `O:init`, `A:medi`, or `B:fina`) remain in
+/// the canonical shape and are counted verbatim.
+pub(crate) fn normalize_positioned_written_units_with_invented_zwj_count(
+    units: &[Utn57PositionedWrittenUnit],
+) -> Result<(String, usize), Error> {
+    let records: Vec<PositionedWrittenUnit> =
+        units.iter().copied().map(positioned_written_unit).collect();
+    let shaper = shaper();
+    let normalized = shaper.normalize_positioned_written_units(&records)?;
+    let invented_zwj = if normalized.contains('\u{200D}') {
+        shaper
+            .canonical_positioned_units(&records)?
+            .into_iter()
+            .filter(|unit| *unit == WrittenUnit::Zwj)
+            .count()
+    } else {
+        0
+    };
+    Ok((normalized, invented_zwj))
+}
+
 /// Which reviewed UTN #57 unit is this `mongol-norm` unit?
 ///
 /// The inverse of [`written_unit`], resolved by searching the reviewed
@@ -186,20 +215,23 @@ impl From<Error> for Utn57ShapeError {
 ///
 /// `mongol-norm` returns its public, duplicate-free written-unit sequence; this
 /// recovers the joining position of each unit the way the positioned encoder
-/// infers it. In `mongol-norm` 0.4 (`mng-canonical/5`) this expands the single-unit
-/// duplicates (`Dd:medi`, `Dd:fina`, `H:medi`, `Hx:medi`, and `Cr` in every
-/// position), merges consecutive identical `Zwj`/`Zwnj`/`Mvs` controls, drops
-/// redundant `Zwj` and `Zwnj` units, and applies the context-safe tail-pair
-/// contractions, including `bowed + A:medi + Aa:fina`.
+/// infers it. In `mongol-norm` 0.5 (`mng-canonical/6`), shaping performs pure
+/// single-pass duplicate expansion (`E1–E9`: `Dd:medi` / `Dd:fina → O+A`,
+/// `H:medi → A+A`, `Hx:medi → N+N`, `Cr → O+O`, `G:fina → I+Aa`, `B2 → O+Aa`,
+/// `<bowed> [Zwj*] Aa:fina → <bowed> [Zwj*] A+Aa`, and `A:isol → A+Aa`)
+/// followed by control canonicalization (merging consecutive identical
+/// `Zwj`/`Zwnj`/`Mvs` controls and dropping redundant `Zwj`/`Zwnj` units while
+/// preserving tooth-preventing `Zwnj` in `<bowed> + Zwnj + Aa:fina`).
+/// The four chain-tail contractions (`C1–C4`) run only inside normalization.
 /// The sequence is split at the structural units (`Mvs`, `Nirugu`, `Zwj`, `Zwnj`),
 /// and each remaining chain is padded by one slot on any side a joiner (`Nirugu`
 /// or `Zwj`) sits against, so a chain that continues past its edge is positioned
 /// as if it did. A `Mvs` immediately preceding an isolated `Aa` (`Aa:isol`) is
-/// absorbed into `Aa:isol` itself (matching `mongol-norm` 0.4.2's implicit
-/// chachlag `Mvs` synthesis), whereas any other `Mvs` (detached-suffix boundary)
-/// and `Nirugu` become `Control` records; `Zwj` (joining) and `Zwnj`
-/// (non-joining break) supply structural context and are not themselves records
-/// in the 97-unit inventory.
+/// absorbed into `Aa:isol` itself (matching `mongol-norm`'s implicit chachlag
+/// `Mvs` synthesis), whereas any other `Mvs` (detached-suffix boundary) and
+/// `Nirugu` become `Control` records; `Zwj` (joining) and `Zwnj` (non-joining
+/// break) supply structural context and are not themselves records in the
+/// 97-unit inventory.
 ///
 /// A position of `Isol` that the reviewed inventory does not carry falls back to
 /// `Init`, matching how isolated forms borrow the initial glyph.
@@ -385,7 +417,7 @@ mod tests {
             "\u{180a}\u{200c}\u{182e}\u{1820}\u{180c}"
         );
 
-        // B:init shares its bow with B:medi under mng-canonical/5, so the
+        // B:init shares its bow with B:medi under mng-canonical/6, so the
         // non-joining boundary succeeds (instead of ChainPositionMismatch) and
         // its redundant ZWNJ is stripped.
         let stripped = [
@@ -541,6 +573,11 @@ mod shaping_tests {
             "\u{180E}\u{1820}\u{200C}\u{180A}",                 // ᠎ᠠ‌᠊
             "\u{182C}\u{1821}\u{182F}\u{1821}",                 // ᠬᠡᠯᠡ
             "\u{1828}\u{1824}\u{182D}\u{1824}\u{1833}",         // ᠨᠤᠭᠤᠳ
+            "\u{1821}",                                         // ᠡ (E9 A:isol -> A+Aa)
+            "\u{182A}\u{1820}",                                 // ᠪᠠ (E8 B+Aa -> B+A+Aa)
+            "\u{1820}\u{180B}\u{182A}\u{180B}",                 // ᠠ᠋ᠪ᠋ (E7 B2 -> O+Aa)
+            "\u{200D}\u{182D}\u{180C}",                         // ‍ᠭ᠌ (E6 standalone Zwj+G -> I+Aa)
+            "\u{200D}\u{182A}\u{180B}",                         // ‍ᠪ᠋ (E7 standalone Zwj+B2 -> O+Aa)
         ];
         for word in words {
             let records = shape_utn57_positioned_written_units(word).unwrap();

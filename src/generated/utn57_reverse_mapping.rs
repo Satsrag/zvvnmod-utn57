@@ -57,7 +57,7 @@ pub static UTN57_TO_ZVVNMOD_MAPPINGS: &[Utn57ToZvvnmodMapping] = &[
     Utn57ToZvvnmodMapping {
         id: "unit:Aa:fina",
         sources: &[UTN57_AA_FINA],
-        targets: &[A_MEDI, AA_FINA],
+        targets: &[AA_FINA],
     },
     // unit:B:init
     Utn57ToZvvnmodMapping {
