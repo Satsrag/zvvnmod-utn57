@@ -369,7 +369,7 @@ Normalization 使用纯 Rust 的 [`mongol-norm`](https://crates.io/crates/mongol
 
 ```toml
 [dependencies]
-zvvnmod-utn57 = "0.4"
+zvvnmod-utn57 = "0.5"
 ```
 
 ```bash

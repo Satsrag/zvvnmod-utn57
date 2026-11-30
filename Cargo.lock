@@ -10,7 +10,7 @@ checksum = "146045cf01723f2c438e538b843a6c69a52b6f05dff143000b9fb0f46c4ed83d"
 
 [[package]]
 name = "zvvnmod-utn57"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "mongol-norm",
 ]
